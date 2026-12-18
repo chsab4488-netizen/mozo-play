@@ -7,7 +7,9 @@
 <title>Mozo Play</title>
 <link rel="icon" href="6d5c276d-496f-456e-a8b5-70bca6561cb0.webp">
 <style>
-body{margin:0;background:#000;color:#fff;font-family:Arial,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center}
+body{margin:0;background:#000;color:#fff;font-family:Arial,sans-serif}
+.hide{display:none!important}
+.center{min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center}
 .box{width:100%;max-width:380px;padding:24px;box-sizing:border-box}
 p{color:#aaa;margin:0 0 24px}
 button{background:#fff;color:#000;border:0;border-radius:30px;padding:14px 28px;font-size:16px;font-weight:bold;margin:6px}
@@ -15,39 +17,81 @@ button.sec{background:#222;color:#fff}
 input,textarea{width:100%;box-sizing:border-box;background:#111;color:#fff;border:1px solid #333;border-radius:12px;padding:12px;font-size:16px;margin:6px 0;font-family:inherit}
 img{width:110px;height:110px;border-radius:50%;object-fit:cover;background:#222}
 #logo{width:200px;height:200px;border-radius:40px;margin-bottom:8px}
-.hide{display:none}
+#app .view{height:calc(100dvh - 56px)}
+#feed{overflow-y:scroll;scroll-snap-type:y mandatory}
+#upload,#profile{overflow-y:auto}
+.item{height:calc(100dvh - 56px);scroll-snap-align:start;scroll-snap-stop:always;position:relative;background:#000}
+.item video{width:100%;height:100%;object-fit:contain}
+.info{position:absolute;left:14px;bottom:20px;right:90px;text-align:left}
+.info div{color:#ddd;margin-top:4px}
+.side{position:absolute;right:12px;bottom:60px;text-align:center}
+.side img.av{width:46px;height:46px;border:2px solid #fff}
+.lk{background:none;color:#fff;font-size:34px;padding:4px;margin:10px 0 0}
+.lk.on{color:#ff2d75}
+nav{position:fixed;bottom:0;left:0;right:0;height:56px;background:#000;border-top:1px solid #222;display:flex;justify-content:space-around;align-items:center}
+nav button{background:none;color:#fff;margin:0;padding:10px 22px;font-size:15px}
+nav button.on{color:#ff2d75}
 </style>
 </head>
 <body>
 
-<div class="box" id="login">
-  <img id="logo" src="6d5c276d-496f-456e-a8b5-70bca6561cb0.webp" alt="Mozo Play">
-  <p>Watch. Create. Share.</p>
-  <button id="loginBtn">Continue with Google</button>
+<div id="login" class="center">
+  <div class="box">
+    <img id="logo" src="6d5c276d-496f-456e-a8b5-70bca6561cb0.webp" alt="Mozo Play">
+    <p>Watch. Create. Share.</p>
+    <button id="loginBtn">Continue with Google</button>
+  </div>
 </div>
 
-<div class="box hide" id="setup">
-  <h2>اپنا پروفائل بنائیں</h2>
-  <img id="sPic" alt=""><br>
-  <button class="sec" id="changeBtn">تصویر بدلیں</button>
-  <input type="file" id="file" accept="image/*" class="hide">
-  <input id="sName" placeholder="آپ کا نام" maxlength="40">
-  <textarea id="sBio" rows="3" placeholder="بائیو (اپنے بارے میں)" maxlength="150"></textarea>
-  <button id="saveBtn">محفوظ کریں</button>
+<div id="setup" class="center hide">
+  <div class="box">
+    <h2>اپنا پروفائل بنائیں</h2>
+    <img id="sPic" alt=""><br>
+    <button class="sec" id="changeBtn">تصویر بدلیں</button>
+    <input type="file" id="file" accept="image/*" class="hide">
+    <input id="sName" placeholder="آپ کا نام" maxlength="40">
+    <textarea id="sBio" rows="3" placeholder="بائیو (اپنے بارے میں)" maxlength="150"></textarea>
+    <button id="saveBtn">محفوظ کریں</button>
+  </div>
 </div>
 
-<div class="box hide" id="profile">
-  <img id="pPic" alt="">
-  <h2 id="pName"></h2>
-  <p id="pBio"></p>
-  <button id="editBtn">Edit</button>
-  <button class="sec" id="logoutBtn">Log out</button>
+<div id="app" class="hide">
+  <div id="feed" class="view"></div>
+
+  <div id="upload" class="view center hide">
+    <div class="box">
+      <h2>نئی ویڈیو</h2>
+      <input type="file" id="vfile" accept="video/*" class="hide">
+      <button class="sec" id="pickBtn">ویڈیو چنیں</button>
+      <p id="vinfo"></p>
+      <video id="vprev" class="hide" controls playsinline style="width:100%;max-height:260px;border-radius:12px"></video>
+      <textarea id="cap" rows="2" placeholder="کیپشن لکھیں" maxlength="150"></textarea>
+      <button id="postBtn">پوسٹ کریں</button>
+      <p id="prog"></p>
+    </div>
+  </div>
+
+  <div id="profile" class="view center hide">
+    <div class="box">
+      <img id="pPic" alt="">
+      <h2 id="pName"></h2>
+      <p id="pBio"></p>
+      <button id="editBtn">Edit</button>
+      <button class="sec" id="logoutBtn">Log out</button>
+    </div>
+  </div>
+
+  <nav>
+    <button data-v="feed">Home</button>
+    <button data-v="upload">＋ Video</button>
+    <button data-v="profile">Profile</button>
+  </nav>
 </div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, addDoc, updateDoc, collection, query, orderBy, limit, getDocs, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const app = initializeApp({
   apiKey: "AIzaSyBbuoV4BuPLSFgSXoZ1bjekb-vMk3m8Zcc",
@@ -59,13 +103,24 @@ const app = initializeApp({
 });
 const auth = getAuth(app);
 const db = getFirestore(app);
+const CLOUD = "colzgllf";
+const PRESET = "mozo_unsigned";
+const MAX_SEC = 60;
 const $ = id => document.getElementById(id);
-const show = id => ["login","setup","profile"].forEach(s => $(s).classList.toggle("hide", s !== id));
-let user = null, photo = "", current = null;
+let user = null, photo = "", current = null, editing = false, vfile = null, obs = null;
+
+const screen = id => ["login","setup","app"].forEach(s => $(s).classList.toggle("hide", s !== id));
+function tab(id) {
+  ["feed","upload","profile"].forEach(s => $(s).classList.toggle("hide", s !== id));
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.v === id));
+  if (id === "feed") loadFeed(); else pauseAll();
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => tab(b.dataset.v));
+const pauseAll = () => document.querySelectorAll("#feed video").forEach(v => v.pause());
 
 $("loginBtn").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(e => alert(e.message));
 $("logoutBtn").onclick = () => signOut(auth);
-$("editBtn").onclick = () => openSetup(current);
+$("editBtn").onclick = () => { editing = true; openSetup(current); };
 $("changeBtn").onclick = () => $("file").click();
 
 function openSetup(p) {
@@ -73,15 +128,14 @@ function openSetup(p) {
   $("sBio").value = p.bio;
   photo = p.photo;
   $("sPic").src = photo;
-  show("setup");
+  screen("setup");
 }
 
-function showProfile(p) {
+function fillProfile(p) {
   current = p;
   $("pPic").src = p.photo || "";
   $("pName").textContent = p.name;
   $("pBio").textContent = p.bio || "";
-  show("profile");
 }
 
 $("file").onchange = e => {
@@ -105,16 +159,147 @@ $("saveBtn").onclick = async () => {
   const p = { name, bio: $("sBio").value.trim(), photo };
   try {
     await setDoc(doc(db, "users", user.uid), p);
-    showProfile(p);
+    fillProfile(p);
+    screen("app");
+    tab(editing ? "profile" : "feed");
+    editing = false;
   } catch (e) { alert(e.message); }
 };
 
+/* ---------- Feed ---------- */
+function makeItem(id, v) {
+  const likes = v.likedBy || [];
+  let liked = likes.includes(user.uid), n = likes.length;
+  const el = document.createElement("div");
+  el.className = "item";
+  el.innerHTML = '<video loop playsinline preload="metadata"></video>' +
+    '<div class="info"><b></b><div></div></div>' +
+    '<div class="side"><img class="av" alt=""><br><button class="lk">♥</button><div class="cnt"></div></div>';
+  const vid = el.querySelector("video");
+  vid.src = v.url;
+  el.querySelector(".info b").textContent = v.name || "";
+  el.querySelector(".info div").textContent = v.caption || "";
+  el.querySelector(".av").src = v.photo || "";
+  const btn = el.querySelector(".lk"), cnt = el.querySelector(".cnt");
+  const paint = () => { btn.classList.toggle("on", liked); cnt.textContent = n; };
+  paint();
+  btn.onclick = async () => {
+    liked = !liked; n += liked ? 1 : -1; paint();
+    try {
+      await updateDoc(doc(db, "videos", id), { likedBy: liked ? arrayUnion(user.uid) : arrayRemove(user.uid) });
+    } catch (e) { liked = !liked; n += liked ? 1 : -1; paint(); }
+  };
+  vid.onclick = () => vid.paused ? vid.play() : vid.pause();
+  return el;
+}
+
+async function loadFeed() {
+  const f = $("feed");
+  f.innerHTML = '<p style="padding:40px">لوڈ ہو رہا ہے...</p>';
+  try {
+    const s = await getDocs(query(collection(db, "videos"), orderBy("createdAt", "desc"), limit(20)));
+    f.innerHTML = "";
+    if (s.empty) {
+      f.innerHTML = '<p style="padding:40px">ابھی کوئی ویڈیو نہیں۔ نیچے ＋ Video دبا کر پہلی ویڈیو ڈالیں۔</p>';
+      return;
+    }
+    s.forEach(d => f.appendChild(makeItem(d.id, d.data())));
+    if (obs) obs.disconnect();
+    obs = new IntersectionObserver(es => es.forEach(e => {
+      const v = e.target;
+      if (e.isIntersecting) {
+        v.muted = false;
+        v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+      } else v.pause();
+    }), { root: f, threshold: 0.7 });
+    f.querySelectorAll("video").forEach(v => obs.observe(v));
+  } catch (e) { f.textContent = e.message; }
+}
+
+/* ---------- Upload ---------- */
+$("pickBtn").onclick = () => $("vfile").click();
+$("vfile").onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  vfile = null;
+  $("vinfo").textContent = "";
+  if (f.size > 100 * 1024 * 1024) { $("vinfo").textContent = "ویڈیو 100 ایم بی سے بڑی ہے"; return; }
+  const pv = $("vprev");
+  pv.onloadedmetadata = () => {
+    if (pv.duration > MAX_SEC) {
+      $("vinfo").textContent = "ویڈیو 1 منٹ سے لمبی ہے، چھوٹی ویڈیو چنیں";
+      pv.classList.add("hide");
+      return;
+    }
+    vfile = f;
+    pv.classList.remove("hide");
+    $("vinfo").textContent = Math.round(pv.duration) + " سیکنڈ کی ویڈیو";
+  };
+  pv.src = URL.createObjectURL(f);
+};
+
+function resetUpload() {
+  vfile = null;
+  $("cap").value = "";
+  $("vprev").classList.add("hide");
+  $("vprev").removeAttribute("src");
+  $("prog").textContent = "";
+  $("vinfo").textContent = "";
+  $("postBtn").disabled = false;
+}
+
+$("postBtn").onclick = () => {
+  if (!vfile) return alert("پہلے ویڈیو چنیں");
+  $("postBtn").disabled = true;
+  const fd = new FormData();
+  fd.append("file", vfile);
+  fd.append("upload_preset", PRESET);
+  const x = new XMLHttpRequest();
+  x.open("POST", "https://api.cloudinary.com/v1_1/" + CLOUD + "/video/upload");
+  x.upload.onprogress = e => {
+    if (e.lengthComputable) $("prog").textContent = "اپ لوڈ: " + Math.round(e.loaded / e.total * 100) + "%";
+  };
+  x.onerror = () => { $("prog").textContent = "نیٹ ورک کا مسئلہ، دوبارہ کوشش کریں"; $("postBtn").disabled = false; };
+  x.onload = async () => {
+    if (x.status !== 200) {
+      $("prog").textContent = "اپ لوڈ ناکام: " + x.responseText.slice(0, 150);
+      $("postBtn").disabled = false;
+      return;
+    }
+    try {
+      const r = JSON.parse(x.responseText);
+      await addDoc(collection(db, "videos"), {
+        url: r.secure_url,
+        caption: $("cap").value.trim(),
+        uid: user.uid,
+        name: current.name,
+        photo: current.photo || "",
+        likedBy: [],
+        createdAt: serverTimestamp()
+      });
+      resetUpload();
+      tab("feed");
+    } catch (e) {
+      $("prog").textContent = e.message;
+      $("postBtn").disabled = false;
+    }
+  };
+  x.send(fd);
+};
+
+/* ---------- Auth ---------- */
 onAuthStateChanged(auth, async u => {
   user = u;
-  if (!u) return show("login");
+  if (!u) return screen("login");
   const s = await getDoc(doc(db, "users", u.uid));
-  if (s.exists()) showProfile(s.data());
-  else openSetup({ name: u.displayName || "", bio: "", photo: u.photoURL || "" });
+  if (s.exists()) {
+    fillProfile(s.data());
+    screen("app");
+    tab("feed");
+  } else {
+    editing = false;
+    openSetup({ name: u.displayName || "", bio: "", photo: u.photoURL || "" });
+  }
 });
 </script>
 </body>
