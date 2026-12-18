@@ -21,7 +21,9 @@ img{width:110px;height:110px;border-radius:50%;object-fit:cover;background:#222}
 #app .view{height:calc(100dvh - 56px)}
 #feed{overflow-y:scroll;scroll-snap-type:y mandatory}
 #upload{overflow-y:auto}
-.page{overflow-y:auto;text-align:center;padding:20px 0;box-sizing:border-box}
+.page{overflow-y:auto;text-align:center;padding:12px 0 20px;box-sizing:border-box}
+.topbar{display:flex;justify-content:space-between;padding:0 8px}
+.ic{background:none;color:#fff;font-size:26px;padding:6px 14px;margin:0}
 .head{padding:0 24px}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin-top:12px}
 .grid img{width:100%;height:auto;aspect-ratio:3/4;border-radius:0;object-fit:cover;background:#222}
@@ -43,6 +45,11 @@ nav button.on{color:#ff2d75}
 .vtop{position:absolute;top:12px;left:12px}
 .vbot{position:absolute;bottom:20px;left:14px;right:14px;text-align:left}
 .vbot div{margin:6px 0;color:#ddd}
+#sheet{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.7);z-index:60;display:flex;align-items:flex-end}
+.sheetbox{width:100%;background:#111;border-radius:20px 20px 0 0;padding:12px 16px 24px;box-sizing:border-box}
+.row{display:block;width:100%;text-align:left;background:#1c1c1c;color:#fff;border-radius:12px;margin:8px 0;padding:14px;font-size:16px;font-weight:normal}
+.row.out{background:#ff2d55;font-weight:bold;text-align:center}
+.row.close{background:#333;text-align:center}
 </style>
 </head>
 <body>
@@ -57,13 +64,14 @@ nav button.on{color:#ff2d75}
 
 <div id="setup" class="center hide">
   <div class="box">
-    <h2>اپنا پروفائل بنائیں</h2>
+    <h2>پروفائل</h2>
     <img id="sPic" alt=""><br>
     <button class="sec" id="changeBtn">تصویر بدلیں</button>
     <input type="file" id="file" accept="image/*" class="hide">
     <input id="sName" placeholder="آپ کا نام" maxlength="40">
     <textarea id="sBio" rows="3" placeholder="بائیو (اپنے بارے میں)" maxlength="150"></textarea>
     <button id="saveBtn">محفوظ کریں</button>
+    <button class="sec hide" id="cancelBtn">منسوخ کریں</button>
   </div>
 </div>
 
@@ -84,12 +92,14 @@ nav button.on{color:#ff2d75}
   </div>
 
   <div id="profile" class="view page hide">
+    <div class="topbar">
+      <button class="ic" id="editBtn">✏️</button>
+      <button class="ic" id="menuBtn">☰</button>
+    </div>
     <div class="head">
       <img id="pPic" alt="">
       <h2 id="pName"></h2>
       <p id="pBio"></p>
-      <button id="editBtn">Edit</button>
-      <button class="sec" id="logoutBtn">Log out</button>
     </div>
     <div id="pGrid" class="grid"></div>
   </div>
@@ -120,6 +130,16 @@ nav button.on{color:#ff2d75}
       <button id="vwEdit">Edit</button>
       <button class="red" id="vwDel">Delete</button>
     </div>
+  </div>
+</div>
+
+<div id="sheet" class="hide">
+  <div class="sheetbox">
+    <button class="row" id="mSettings">⚙️ Settings</button>
+    <button class="row" id="mPrivacy">🔒 Privacy</button>
+    <button class="row" id="mAccount">👤 Account information</button>
+    <button class="row out" id="mLogout">Log out</button>
+    <button class="row close" id="mClose">بند کریں</button>
   </div>
 </div>
 
@@ -155,16 +175,31 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => tab(b.dat
 const pauseAll = () => document.querySelectorAll("#feed video").forEach(v => v.pause());
 
 $("loginBtn").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(e => alert(e.message));
-$("logoutBtn").onclick = () => signOut(auth);
 $("editBtn").onclick = () => { editing = true; openSetup(current); };
 $("changeBtn").onclick = () => $("file").click();
 $("backBtn").onclick = () => tab("feed");
+$("cancelBtn").onclick = () => { editing = false; screen("app"); tab("profile"); };
 
+/* ---------- Menu ---------- */
+const sheet = $("sheet");
+$("menuBtn").onclick = () => sheet.classList.remove("hide");
+$("mClose").onclick = () => sheet.classList.add("hide");
+sheet.onclick = e => { if (e.target === sheet) sheet.classList.add("hide"); };
+$("mSettings").onclick = () => alert("Settings کا حصہ جلد شامل ہو گا");
+$("mPrivacy").onclick = () => alert("Privacy کا حصہ جلد شامل ہو گا");
+$("mAccount").onclick = () => {
+  const created = user.metadata && user.metadata.creationTime ? new Date(user.metadata.creationTime).toLocaleDateString() : "";
+  alert("نام: " + current.name + "\nای میل: " + (user.email || "") + "\nاکاؤنٹ بننے کی تاریخ: " + created);
+};
+$("mLogout").onclick = () => { sheet.classList.add("hide"); signOut(auth); };
+
+/* ---------- Profile edit ---------- */
 function openSetup(p) {
   $("sName").value = p.name;
   $("sBio").value = p.bio;
   photo = p.photo;
   $("sPic").src = photo;
+  $("cancelBtn").classList.toggle("hide", !editing);
   screen("setup");
 }
 
