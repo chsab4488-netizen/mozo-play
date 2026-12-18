@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ur">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mozo Play</title>
+<style>
+body{margin:0;background:#000;color:#fff;font-family:Arial,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center}
+h1{font-size:40px;margin:0 0 8px}
+p{color:#aaa;margin:0 0 32px}
+button{background:#fff;color:#000;border:0;border-radius:30px;padding:14px 28px;font-size:16px;font-weight:bold}
+#user{display:none}
+img{width:90px;height:90px;border-radius:50%}
+</style>
+</head>
+<body>
+<div id="login">
+  <h1>Mozo Play</h1>
+  <p>Watch. Create. Share.</p>
+  <button id="loginBtn">Continue with Google</button>
+</div>
+<div id="user">
+  <img id="pic" alt="">
+  <h2 id="name"></h2>
+  <button id="logoutBtn">Log out</button>
+</div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyBbuoV4BuPLSFgSXoZ1bjekb-vMk3m8Zcc",
+  authDomain: "mozo-play.firebaseapp.com",
+  projectId: "mozo-play",
+  storageBucket: "mozo-play.firebasestorage.app",
+  messagingSenderId: "712231673736",
+  appId: "1:712231673736:web:1d7fe940564716d3dca43d"
+});
+const auth = getAuth(app);
+
+document.getElementById("loginBtn").onclick = () =>
+  signInWithPopup(auth, new GoogleAuthProvider()).catch(e => alert(e.message));
+document.getElementById("logoutBtn").onclick = () => signOut(auth);
+
+onAuthStateChanged(auth, u => {
+  document.getElementById("login").style.display = u ? "none" : "block";
+  document.getElementById("user").style.display = u ? "block" : "none";
+  if (u) {
+    document.getElementById("pic").src = u.photoURL || "";
+    document.getElementById("name").textContent = u.displayName || u.email;
+  }
+});
+</script>
+</body>
+</html>
