@@ -33,10 +33,12 @@ img{width:110px;height:110px;border-radius:50%;object-fit:cover;background:#222}
 .info{position:absolute;left:14px;bottom:20px;right:90px;text-align:left}
 .info b{cursor:pointer}
 .info div{color:#ddd;margin-top:4px}
-.side{position:absolute;right:12px;bottom:60px;text-align:center}
+.side{position:absolute;right:8px;bottom:16px;text-align:center;width:64px}
 .side img.av{width:46px;height:46px;border:2px solid #fff;cursor:pointer}
-.lk{background:none;color:#fff;font-size:34px;padding:4px;margin:10px 0 0}
-.lk.on{color:#ff2d75}
+.a{margin-top:6px;font-size:13px}
+.a button{background:none;color:#fff;font-size:30px;padding:2px 6px;margin:0}
+.a button.on{color:#ff2d75}
+.a button.fv.on{color:#ffc83d}
 nav{position:fixed;bottom:0;left:0;right:0;height:56px;background:#000;border-top:1px solid #222;display:flex;justify-content:space-around;align-items:center}
 nav button{background:none;color:#fff;margin:0;padding:10px 22px;font-size:15px}
 nav button.on{color:#ff2d75}
@@ -45,11 +47,19 @@ nav button.on{color:#ff2d75}
 .vtop{position:absolute;top:12px;left:12px}
 .vbot{position:absolute;bottom:20px;left:14px;right:14px;text-align:left}
 .vbot div{margin:6px 0;color:#ddd}
-#sheet{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.7);z-index:60;display:flex;align-items:flex-end}
+#sheet,#csheet{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.7);z-index:60;display:flex;align-items:flex-end}
 .sheetbox{width:100%;background:#111;border-radius:20px 20px 0 0;padding:12px 16px 24px;box-sizing:border-box}
 .row{display:block;width:100%;text-align:left;background:#1c1c1c;color:#fff;border-radius:12px;margin:8px 0;padding:14px;font-size:16px;font-weight:normal}
 .row.out{background:#ff2d55;font-weight:bold;text-align:center}
 .row.close{background:#333;text-align:center}
+.cbox{height:70vh;display:flex;flex-direction:column}
+.chead{display:flex;justify-content:space-between;align-items:center}
+#clist{flex:1;overflow-y:auto;text-align:left;margin:8px 0}
+.cm1{padding:8px 0;border-bottom:1px solid #222}
+.cm1 div{color:#ddd;margin-top:2px}
+.cin{display:flex;gap:6px;align-items:center}
+.cin input{margin:0}
+.cin button{margin:0;padding:12px 16px;font-size:15px}
 </style>
 </head>
 <body>
@@ -143,10 +153,21 @@ nav button.on{color:#ff2d75}
   </div>
 </div>
 
+<div id="csheet" class="hide">
+  <div class="sheetbox cbox">
+    <div class="chead"><b>Comments</b><button class="ic" id="cClose">✕</button></div>
+    <div id="clist"></div>
+    <div class="cin">
+      <input id="ctext" placeholder="کمنٹ لکھیں" maxlength="200">
+      <button id="cSend">بھیجیں</button>
+    </div>
+  </div>
+</div>
+
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, collection, query, orderBy, limit, where, getDocs, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, collection, query, orderBy, limit, where, getDocs, serverTimestamp, arrayUnion, arrayRemove, increment } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const app = initializeApp({
   apiKey: "AIzaSyBbuoV4BuPLSFgSXoZ1bjekb-vMk3m8Zcc",
@@ -162,7 +183,7 @@ const CLOUD = "colzgllf";
 const PRESET = "mozo_unsigned";
 const MAX_SEC = 60;
 const $ = id => document.getElementById(id);
-let user = null, photo = "", current = null, editing = false, vfile = null, obs = null, vw = null;
+let user = null, photo = "", current = null, editing = false, vfile = null, obs = null, vw = null, cmt = null;
 
 const screen = id => ["login","setup","app"].forEach(s => $(s).classList.toggle("hide", s !== id));
 function tab(id) {
@@ -316,15 +337,67 @@ $("vwDel").onclick = async () => {
   } catch (e) { alert(e.message); }
 };
 
+/* ---------- Comments ---------- */
+function addCommentRow(c) {
+  const row = document.createElement("div");
+  row.className = "cm1";
+  const b = document.createElement("b");
+  b.textContent = c.name || "";
+  const t = document.createElement("div");
+  t.textContent = c.text || "";
+  row.appendChild(b);
+  row.appendChild(t);
+  $("clist").appendChild(row);
+}
+
+async function openComments(id, count, onCount) {
+  cmt = { id, count, onCount };
+  $("clist").innerHTML = '<p style="padding:10px">لوڈ ہو رہا ہے...</p>';
+  $("ctext").value = "";
+  $("csheet").classList.remove("hide");
+  try {
+    const s = await getDocs(query(collection(db, "videos", id, "comments"), orderBy("createdAt", "asc"), limit(100)));
+    $("clist").innerHTML = "";
+    if (s.empty) $("clist").innerHTML = '<p style="padding:10px">ابھی کوئی کمنٹ نہیں، پہلا کمنٹ آپ کریں</p>';
+    s.forEach(d => addCommentRow(d.data()));
+  } catch (e) { $("clist").textContent = e.message; }
+}
+$("cClose").onclick = () => $("csheet").classList.add("hide");
+$("csheet").onclick = e => { if (e.target.id === "csheet") $("csheet").classList.add("hide"); };
+$("cSend").onclick = async () => {
+  const text = $("ctext").value.trim();
+  if (!text || !cmt) return;
+  $("cSend").disabled = true;
+  try {
+    await addDoc(collection(db, "videos", cmt.id, "comments"), {
+      uid: user.uid, name: current.name, text, createdAt: serverTimestamp()
+    });
+    await updateDoc(doc(db, "videos", cmt.id), { commentCount: increment(1) });
+    if (cmt.count === 0) $("clist").innerHTML = "";
+    addCommentRow({ name: current.name, text });
+    $("clist").scrollTop = $("clist").scrollHeight;
+    $("ctext").value = "";
+    cmt.count++;
+    cmt.onCount(cmt.count);
+  } catch (e) { alert(e.message); }
+  $("cSend").disabled = false;
+};
+
 /* ---------- Feed ---------- */
 function makeItem(id, v) {
-  const likes = v.likedBy || [];
+  const likes = v.likedBy || [], favs = v.favBy || [];
   let liked = likes.includes(user.uid), n = likes.length;
+  let fav = favs.includes(user.uid), fn = favs.length;
+  let cc = v.commentCount || 0;
   const el = document.createElement("div");
   el.className = "item";
   el.innerHTML = '<video loop playsinline preload="metadata"></video>' +
     '<div class="info"><b></b><div></div></div>' +
-    '<div class="side"><img class="av" alt=""><br><button class="lk">♥</button><div class="cnt"></div></div>';
+    '<div class="side"><img class="av" alt="">' +
+    '<div class="a"><button class="lk">♥</button><div class="cnt"></div></div>' +
+    '<div class="a"><button class="cm">💬</button><div class="cc"></div></div>' +
+    '<div class="a"><button class="fv">★</button><div class="fc"></div></div>' +
+    '<div class="a"><button class="sh">↗</button><div>Share</div></div></div>';
   const vid = el.querySelector("video");
   vid.src = v.url;
   const nm = el.querySelector(".info b");
@@ -333,14 +406,36 @@ function makeItem(id, v) {
   const av = el.querySelector(".av");
   av.src = v.photo || "";
   nm.onclick = av.onclick = () => openUser(v.uid);
-  const btn = el.querySelector(".lk"), cnt = el.querySelector(".cnt");
-  const paint = () => { btn.classList.toggle("on", liked); cnt.textContent = n; };
+
+  const lk = el.querySelector(".lk"), cnt = el.querySelector(".cnt");
+  const fv = el.querySelector(".fv"), fc = el.querySelector(".fc");
+  const ccEl = el.querySelector(".cc");
+  const paint = () => {
+    lk.classList.toggle("on", liked); cnt.textContent = n;
+    fv.classList.toggle("on", fav); fc.textContent = fn;
+    ccEl.textContent = cc;
+  };
   paint();
-  btn.onclick = async () => {
+
+  lk.onclick = async () => {
     liked = !liked; n += liked ? 1 : -1; paint();
     try {
       await updateDoc(doc(db, "videos", id), { likedBy: liked ? arrayUnion(user.uid) : arrayRemove(user.uid) });
     } catch (e) { liked = !liked; n += liked ? 1 : -1; paint(); }
+  };
+  fv.onclick = async () => {
+    fav = !fav; fn += fav ? 1 : -1; paint();
+    try {
+      await updateDoc(doc(db, "videos", id), { favBy: fav ? arrayUnion(user.uid) : arrayRemove(user.uid) });
+    } catch (e) { fav = !fav; fn += fav ? 1 : -1; paint(); }
+  };
+  el.querySelector(".cm").onclick = () => openComments(id, cc, c => { cc = c; paint(); });
+  el.querySelector(".sh").onclick = async () => {
+    const data = { title: "Mozo Play", text: v.caption || "Mozo Play پر یہ ویڈیو دیکھیں", url: location.origin + location.pathname };
+    try {
+      if (navigator.share) await navigator.share(data);
+      else { await navigator.clipboard.writeText(data.url); alert("لنک کاپی ہو گیا"); }
+    } catch (e) {}
   };
   vid.onclick = () => vid.paused ? vid.play() : vid.pause();
   return el;
@@ -428,6 +523,8 @@ $("postBtn").onclick = () => {
         name: current.name,
         photo: current.photo || "",
         likedBy: [],
+        favBy: [],
+        commentCount: 0,
         createdAt: serverTimestamp()
       });
       resetUpload();
