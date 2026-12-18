@@ -47,8 +47,8 @@ nav button.on{color:#ff2d75}
 .vtop{position:absolute;top:12px;left:12px}
 .vbot{position:absolute;bottom:20px;left:14px;right:14px;text-align:left}
 .vbot div{margin:6px 0;color:#ddd}
-#sheet,#csheet{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.7);z-index:60;display:flex;align-items:flex-end}
-.sheetbox{width:100%;background:#111;border-radius:20px 20px 0 0;padding:12px 16px 24px;box-sizing:border-box}
+#sheet,#csheet,#shsheet{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.7);z-index:60;display:flex;align-items:flex-end}
+.sheetbox{width:100%;max-height:85vh;overflow-y:auto;background:#111;border-radius:20px 20px 0 0;padding:12px 16px 24px;box-sizing:border-box}
 .row{display:block;width:100%;text-align:left;background:#1c1c1c;color:#fff;border-radius:12px;margin:8px 0;padding:14px;font-size:16px;font-weight:normal}
 .row.out{background:#ff2d55;font-weight:bold;text-align:center}
 .row.close{background:#333;text-align:center}
@@ -164,6 +164,19 @@ nav button.on{color:#ff2d75}
   </div>
 </div>
 
+<div id="shsheet" class="hide">
+  <div class="sheetbox">
+    <button class="row" id="shRepost"></button>
+    <button class="row" id="shPrivacy"></button>
+    <button class="row" id="shEdit">✏️ Edit caption</button>
+    <button class="row" id="shDel">🗑 Delete video</button>
+    <button class="row" id="shDuet">🎭 Duet</button>
+    <button class="row" id="shCopy">🔗 Copy link</button>
+    <button class="row" id="shShare">↗ Share to other apps</button>
+    <button class="row close" id="shClose">بند کریں</button>
+  </div>
+</div>
+
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -183,7 +196,7 @@ const CLOUD = "colzgllf";
 const PRESET = "mozo_unsigned";
 const MAX_SEC = 60;
 const $ = id => document.getElementById(id);
-let user = null, photo = "", current = null, editing = false, vfile = null, obs = null, vw = null, cmt = null;
+let user = null, photo = "", current = null, editing = false, vfile = null, obs = null, vw = null, cmt = null, sh = null;
 
 const screen = id => ["login","setup","app"].forEach(s => $(s).classList.toggle("hide", s !== id));
 function tab(id) {
@@ -268,7 +281,11 @@ async function loadGrid(uid, elId) {
   try {
     const s = await getDocs(query(collection(db, "videos"), where("uid", "==", uid)));
     const arr = [];
-    s.forEach(d => arr.push({ id: d.id, v: d.data() }));
+    s.forEach(d => {
+      const v = d.data();
+      if (v.private && v.uid !== user.uid) return;
+      arr.push({ id: d.id, v });
+    });
     arr.sort((a, b) => ((b.v.createdAt && b.v.createdAt.seconds) || 9e12) - ((a.v.createdAt && a.v.createdAt.seconds) || 9e12));
     g.innerHTML = "";
     if (!arr.length) { g.innerHTML = "<p>ابھی کوئی ویڈیو نہیں</p>"; return; }
@@ -383,6 +400,71 @@ $("cSend").onclick = async () => {
   $("cSend").disabled = false;
 };
 
+/* ---------- Share sheet ---------- */
+const appLink = () => location.origin + location.pathname;
+
+function refreshShare() {
+  const v = sh.v, own = v.uid === user.uid, reps = v.repostBy || [];
+  $("shRepost").textContent = "🔁 " + (reps.includes(user.uid) ? "Remove repost" : "Repost") + " (" + reps.length + ")";
+  $("shPrivacy").textContent = "🔒 Privacy: " + (v.private ? "صرف میں" : "سب کے لیے") + " (بدلنے کے لیے دبائیں)";
+  ["shPrivacy", "shEdit", "shDel"].forEach(i => $(i).classList.toggle("hide", !own));
+}
+function openShare(ctx) {
+  sh = ctx;
+  refreshShare();
+  $("shsheet").classList.remove("hide");
+}
+const closeShare = () => $("shsheet").classList.add("hide");
+$("shClose").onclick = closeShare;
+$("shsheet").onclick = e => { if (e.target.id === "shsheet") closeShare(); };
+
+$("shRepost").onclick = async () => {
+  const v = sh.v;
+  if (!v.repostBy) v.repostBy = [];
+  const has = v.repostBy.includes(user.uid);
+  try {
+    await updateDoc(doc(db, "videos", sh.id), { repostBy: has ? arrayRemove(user.uid) : arrayUnion(user.uid) });
+    if (has) v.repostBy = v.repostBy.filter(u => u !== user.uid); else v.repostBy.push(user.uid);
+    refreshShare();
+  } catch (e) { alert(e.message); }
+};
+$("shPrivacy").onclick = async () => {
+  const v = sh.v, next = !v.private;
+  try {
+    await updateDoc(doc(db, "videos", sh.id), { private: next });
+    v.private = next;
+    refreshShare();
+  } catch (e) { alert(e.message); }
+};
+$("shEdit").onclick = async () => {
+  const c = prompt("نیا کیپشن لکھیں", sh.v.caption || "");
+  if (c === null) return;
+  try {
+    await updateDoc(doc(db, "videos", sh.id), { caption: c.trim() });
+    sh.v.caption = c.trim();
+    sh.el.querySelector(".info div").textContent = sh.v.caption;
+  } catch (e) { alert(e.message); }
+};
+$("shDel").onclick = async () => {
+  if (!confirm("کیا آپ واقعی یہ ویڈیو ڈیلیٹ کرنا چاہتے ہیں؟")) return;
+  try {
+    await deleteDoc(doc(db, "videos", sh.id));
+    sh.el.remove();
+    closeShare();
+  } catch (e) { alert(e.message); }
+};
+$("shDuet").onclick = () => alert("Duet کا حصہ جلد شامل ہو گا");
+$("shCopy").onclick = async () => {
+  try { await navigator.clipboard.writeText(appLink()); alert("لنک کاپی ہو گیا"); } catch (e) { alert(appLink()); }
+};
+$("shShare").onclick = async () => {
+  const data = { title: "Mozo Play", text: sh.v.caption || "Mozo Play پر یہ ویڈیو دیکھیں", url: appLink() };
+  try {
+    if (navigator.share) await navigator.share(data);
+    else { await navigator.clipboard.writeText(data.url); alert("لنک کاپی ہو گیا"); }
+  } catch (e) {}
+};
+
 /* ---------- Feed ---------- */
 function makeItem(id, v) {
   const likes = v.likedBy || [], favs = v.favBy || [];
@@ -430,13 +512,7 @@ function makeItem(id, v) {
     } catch (e) { fav = !fav; fn += fav ? 1 : -1; paint(); }
   };
   el.querySelector(".cm").onclick = () => openComments(id, cc, c => { cc = c; paint(); });
-  el.querySelector(".sh").onclick = async () => {
-    const data = { title: "Mozo Play", text: v.caption || "Mozo Play پر یہ ویڈیو دیکھیں", url: location.origin + location.pathname };
-    try {
-      if (navigator.share) await navigator.share(data);
-      else { await navigator.clipboard.writeText(data.url); alert("لنک کاپی ہو گیا"); }
-    } catch (e) {}
-  };
+  el.querySelector(".sh").onclick = () => openShare({ id, v, el });
   vid.onclick = () => vid.paused ? vid.play() : vid.pause();
   return el;
 }
@@ -447,11 +523,17 @@ async function loadFeed() {
   try {
     const s = await getDocs(query(collection(db, "videos"), orderBy("createdAt", "desc"), limit(20)));
     f.innerHTML = "";
-    if (s.empty) {
+    let count = 0;
+    s.forEach(d => {
+      const v = d.data();
+      if (v.private && v.uid !== user.uid) return;
+      f.appendChild(makeItem(d.id, v));
+      count++;
+    });
+    if (!count) {
       f.innerHTML = '<p style="padding:40px">ابھی کوئی ویڈیو نہیں۔ نیچے ＋ Video دبا کر پہلی ویڈیو ڈالیں۔</p>';
       return;
     }
-    s.forEach(d => f.appendChild(makeItem(d.id, d.data())));
     if (obs) obs.disconnect();
     obs = new IntersectionObserver(es => es.forEach(e => {
       const v = e.target;
@@ -524,6 +606,8 @@ $("postBtn").onclick = () => {
         photo: current.photo || "",
         likedBy: [],
         favBy: [],
+        repostBy: [],
+        private: false,
         commentCount: 0,
         createdAt: serverTimestamp()
       });
