@@ -5,28 +5,47 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mozo Play</title>
 <style>
-body{margin:0;background:#000;color:#fff;font-family:Arial,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center}
+body{margin:0;background:#000;color:#fff;font-family:Arial,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center}
+.box{width:100%;max-width:380px;padding:24px;box-sizing:border-box}
 h1{font-size:40px;margin:0 0 8px}
-p{color:#aaa;margin:0 0 32px}
-button{background:#fff;color:#000;border:0;border-radius:30px;padding:14px 28px;font-size:16px;font-weight:bold}
-#user{display:none}
-img{width:90px;height:90px;border-radius:50%}
+p{color:#aaa;margin:0 0 24px}
+button{background:#fff;color:#000;border:0;border-radius:30px;padding:14px 28px;font-size:16px;font-weight:bold;margin:6px}
+button.sec{background:#222;color:#fff}
+input,textarea{width:100%;box-sizing:border-box;background:#111;color:#fff;border:1px solid #333;border-radius:12px;padding:12px;font-size:16px;margin:6px 0;font-family:inherit}
+img{width:110px;height:110px;border-radius:50%;object-fit:cover;background:#222}
+.hide{display:none}
 </style>
 </head>
 <body>
-<div id="login">
+
+<div class="box" id="login">
   <h1>Mozo Play</h1>
   <p>Watch. Create. Share.</p>
   <button id="loginBtn">Continue with Google</button>
 </div>
-<div id="user">
-  <img id="pic" alt="">
-  <h2 id="name"></h2>
-  <button id="logoutBtn">Log out</button>
+
+<div class="box hide" id="setup">
+  <h2>اپنا پروفائل بنائیں</h2>
+  <img id="sPic" alt=""><br>
+  <button class="sec" id="changeBtn">تصویر بدلیں</button>
+  <input type="file" id="file" accept="image/*" class="hide">
+  <input id="sName" placeholder="آپ کا نام" maxlength="40">
+  <textarea id="sBio" rows="3" placeholder="بائیو (اپنے بارے میں)" maxlength="150"></textarea>
+  <button id="saveBtn">محفوظ کریں</button>
 </div>
+
+<div class="box hide" id="profile">
+  <img id="pPic" alt="">
+  <h2 id="pName"></h2>
+  <p id="pBio"></p>
+  <button id="editBtn">Edit</button>
+  <button class="sec" id="logoutBtn">Log out</button>
+</div>
+
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const app = initializeApp({
   apiKey: "AIzaSyBbuoV4BuPLSFgSXoZ1bjekb-vMk3m8Zcc",
@@ -37,18 +56,63 @@ const app = initializeApp({
   appId: "1:712231673736:web:1d7fe940564716d3dca43d"
 });
 const auth = getAuth(app);
+const db = getFirestore(app);
+const $ = id => document.getElementById(id);
+const show = id => ["login","setup","profile"].forEach(s => $(s).classList.toggle("hide", s !== id));
+let user = null, photo = "", current = null;
 
-document.getElementById("loginBtn").onclick = () =>
-  signInWithPopup(auth, new GoogleAuthProvider()).catch(e => alert(e.message));
-document.getElementById("logoutBtn").onclick = () => signOut(auth);
+$("loginBtn").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(e => alert(e.message));
+$("logoutBtn").onclick = () => signOut(auth);
+$("editBtn").onclick = () => openSetup(current);
+$("changeBtn").onclick = () => $("file").click();
 
-onAuthStateChanged(auth, u => {
-  document.getElementById("login").style.display = u ? "none" : "block";
-  document.getElementById("user").style.display = u ? "block" : "none";
-  if (u) {
-    document.getElementById("pic").src = u.photoURL || "";
-    document.getElementById("name").textContent = u.displayName || u.email;
-  }
+function openSetup(p) {
+  $("sName").value = p.name;
+  $("sBio").value = p.bio;
+  photo = p.photo;
+  $("sPic").src = photo;
+  show("setup");
+}
+
+function showProfile(p) {
+  current = p;
+  $("pPic").src = p.photo || "";
+  $("pName").textContent = p.name;
+  $("pBio").textContent = p.bio || "";
+  show("profile");
+}
+
+$("file").onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 200;
+    const m = Math.min(img.width, img.height);
+    c.getContext("2d").drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, 200, 200);
+    photo = c.toDataURL("image/jpeg", 0.8);
+    $("sPic").src = photo;
+  };
+  img.src = URL.createObjectURL(f);
+};
+
+$("saveBtn").onclick = async () => {
+  const name = $("sName").value.trim();
+  if (!name) return alert("پہلے اپنا نام لکھیں");
+  const p = { name, bio: $("sBio").value.trim(), photo };
+  try {
+    await setDoc(doc(db, "users", user.uid), p);
+    showProfile(p);
+  } catch (e) { alert(e.message); }
+};
+
+onAuthStateChanged(auth, async u => {
+  user = u;
+  if (!u) return show("login");
+  const s = await getDoc(doc(db, "users", u.uid));
+  if (s.exists()) showProfile(s.data());
+  else openSetup({ name: u.displayName || "", bio: "", photo: u.photoURL || "" });
 });
 </script>
 </body>
